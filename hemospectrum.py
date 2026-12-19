@@ -85,28 +85,72 @@ SUBSHADES = {
     }
 }
 
+SPECIAL_COLORS = {
+    "Cornsyrup": (185, 92, 0),
+    "Lime": (108, 132, 0)
+}
+
+SPECIAL_TOLERANCE = 12
+
+# check for cornsyrup/lime
+
+def check_special_color(r, g, b):
+
+    for name, (sr, sg, sb) in SPECIAL_COLORS.items():
+
+        distance = (
+            (r - sr) ** 2 +
+            (g - sg) ** 2 +
+            (b - sb) ** 2
+        ) ** 0.5
+
+        if distance <= SPECIAL_TOLERANCE:
+            return name
+
+    return None
+
+
 def analyze_hex(hexcode):
 
-    # is it a valid hexcode
+    # is it a valid hexcode?
     hexcode = hexcode.strip().lstrip("#")
 
     if not re.fullmatch(r"[0-9a-fA-F]{6}", hexcode):
         raise ValueError("Invalid HEX code. Use #RRGGBB.")
 
-    # hex to rgn
-    r = int(hexcode[0:2], 16) / 255
-    g = int(hexcode[2:4], 16) / 255
-    b = int(hexcode[4:6], 16) / 255
+    # hex -> rgb
+    r = int(hexcode[0:2], 16)
+    g = int(hexcode[2:4], 16)
+    b = int(hexcode[4:6], 16)
 
-    # rgb to hsv
-    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    # check for special caste
+    special = check_special_color(r, g, b)
 
-    # degrees & percentages
+    # special classification result
+    if special:
+        return {
+            "hex": "#" + hexcode.upper(),
+            "hue": None,
+            "saturation": None,
+            "brightness": None,
+            "caste": None,
+            "subshade": None,
+            "special": special
+        }
+
+    # rgb -> hsv
+    h, s, v = colorsys.rgb_to_hsv(
+        r / 255,
+        g / 255,
+        b / 255
+    )
+
+    # conversion to degrees & percentages
     hue = round(h * 360) % 360
     saturation = round(s * 100)
     brightness = round(v * 100)
 
-    # what caste
+    # find caste
     caste = None
 
     for minimum, maximum, name in CASTES:
@@ -114,21 +158,22 @@ def analyze_hex(hexcode):
             caste = name
             break
 
-    # subshade finding
+    # redblood wraparound
+    if hue >= 346:
+        caste = "Redblood"
 
+    # find subshade
     subshade = None
 
     if caste is not None:
-
         if brightness <= 32:
             subshade = SUBSHADES[caste]["darkest"]
-
         elif brightness <= 66:
             subshade = SUBSHADES[caste]["average"]
-
         else:
             subshade = SUBSHADES[caste]["brightest"]
 
+    # reg classification result
     return {
         "hex": "#" + hexcode.upper(),
         "hue": hue,
@@ -136,7 +181,9 @@ def analyze_hex(hexcode):
         "brightness": brightness,
         "caste": caste,
         "subshade": subshade,
+        "special": None
     }
+
 
 # results
 while True:
@@ -151,11 +198,16 @@ while True:
 
         print("\n--- HEMOSPECTRUM ANALYSIS ---")
         print("HEX:", result["hex"])
-        print("Hue:", result["hue"], "degrees")
-        print("Saturation:", result["saturation"], "%")
-        print("Brightness:", result["brightness"], "%")
-        print("Caste:", result["caste"])
-        print("Subshade:", result["subshade"])
+
+        if result["special"]:
+            print("Special Classification:", result["special"])
+
+        else:
+            print("Hue:", result["hue"], "degrees")
+            print("Saturation:", result["saturation"], "%")
+            print("Brightness:", result["brightness"], "%")
+            print("Caste:", result["caste"])
+            print("Subshade:", result["subshade"])
 
     except ValueError as error:
         print("Error:", error)
